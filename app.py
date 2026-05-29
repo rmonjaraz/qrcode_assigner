@@ -59,8 +59,12 @@ elif authentication_status:
         if "QR_Code" not in df.columns:
             df["QR_Code"] = ""
 
+        if "Storage" not in df.columns:
+            df["Storage"] = ""
+
         # Normalize empty values
         df["QR_Code"] = df["QR_Code"].fillna("")
+        df["Storage"] = df["Storage"].fillna("").astype(str)
 
         return df
 
@@ -89,6 +93,9 @@ elif authentication_status:
 
     if "selected_record_index" not in st.session_state:
         st.session_state.selected_record_index = None
+
+    if "storage_input" not in st.session_state:
+        st.session_state.storage_input = ""
 
     # -----------------------------
     # Filtering Section
@@ -208,6 +215,7 @@ elif authentication_status:
     # -----------------------------
     def process_qr():
         qr_value = st.session_state.qr_input.strip()
+        storage_value = st.session_state.storage_input.strip()
         record_index = st.session_state.selected_record_index
 
         if not qr_value:
@@ -222,6 +230,7 @@ elif authentication_status:
         fresh_df = conn.read(worksheet="HTB_Sheet")
         fresh_df.reset_index(drop=True, inplace=True)
         fresh_df["QR_Code"] = fresh_df["QR_Code"].fillna("")
+        fresh_df["Storage"] = fresh_df["Storage"].fillna("").astype(str)
 
         # Duplicate check
         if qr_value in fresh_df["QR_Code"].values:
@@ -231,6 +240,7 @@ elif authentication_status:
 
         # Assign QR
         fresh_df.at[record_index, "QR_Code"] = qr_value
+        fresh_df.at[record_index, "Storage"] = storage_value
 
         # Write entire dataframe back
         conn.update(
@@ -242,23 +252,41 @@ elif authentication_status:
 
         # Clear selection + input
         st.session_state.selected_record_index = None
-        st.session_state.qr_input = ""
+        st.session_state.clear_qr = True
 
         # Clear cache + refresh
         st.cache_data.clear()
-        #st.rerun()
+        st.rerun()
 
     # -----------------------------
     # QR Input Section
     # -----------------------------
+    # Clear inputs safely on rerun
+    if st.session_state.get("clear_qr", False):
+        st.session_state.qr_input = ""
+        st.session_state.storage_input = ""
+        st.session_state.clear_qr = False
+
     st.markdown("---")
     st.markdown("### 📷 Scan QR Code")
 
     st.text_input(
         "Scan QR Code Here",
         key="qr_input",
-        on_change=process_qr
+        #on_change=process_qr
     )
+
+    st.markdown("---")
+    st.markdown("### Add Storage")
+
+    storage_input = st.text_input(
+        "Storage Location",
+        key="storage_input",
+        placeholder="e.g. Jar 1"
+    )
+
+    if st.button("Assign QR + Storage"):
+        process_qr()
 
     message_placeholder = st.empty()
 
@@ -269,3 +297,4 @@ elif authentication_status:
             message_placeholder.success(msg_text)
         elif msg_type == "error":
             message_placeholder.error(msg_text)
+            
